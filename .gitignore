@@ -1,0 +1,57 @@
+# Build trees and generated CMake files
+/build*/
+/cmake-build-*/
+CMakeUserPresets.json
+compile_commands.json
+
+# Editors and local tooling
+/.agents/
+/.codex/
+/.cache/
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+
+# Python caches and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local installers, archives, and proprietary Windows binaries
+/PCH-AQAX.exe
+/PCH-AQAX-WH.zip
+*.dll
+*.exe
+*.msi
+*.cab
+*.pdb
+*.zip
+*.7z
+
+# Runtime logs and raw captures. Curated Markdown metadata remains versioned.
+*.log
+*.pcap
+*.pcapng
+*.usbmon
+/aqua-hid.log
+
+# Extracted/proprietary reverse-engineering material
+/reverse-engineering/PCH-AQAX-WH/
+/wine/extracted/
+/wine/failed-attempts/
+/wine/logs/
+/wine/snapshots/
+/wine/prefix/
+/wine/prefix-runtime64/
+/wine/tmp/
+/wine/analysis/patched/
+
+# Miscellaneous host-local helpers and crash output
+/dependecies.sh
+core
+core.*
+vgcore.*

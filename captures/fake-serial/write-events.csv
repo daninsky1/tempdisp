@@ -1,0 +1,7 @@
+source,timestamp,handle,length,result,payload
+Wine,11218.586,0x170,23,"SUCCESS (23)","see matching PTY row"
+PTY,1784320261116856725,n/a,23,captured,"74 00 08 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 16 1c"
+Wine,11219.586,0x170,23,"SUCCESS (23)","see matching PTY row"
+PTY,1784320262116508970,n/a,23,captured,"74 00 08 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 16 1c"
+Wine,11220.586,0x170,23,"SUCCESS (23)","see matching PTY row"
+PTY,1784320263116339564,n/a,23,captured,"74 00 08 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 16 1c"

@@ -1,0 +1,8 @@
+# Pichau Aqua 120X: grant the active session access only to HID interface 02.
+# 60-persistent-hidraw.rules imports usb_id before this rule is evaluated.
+# The monitor additionally validates HID Usage Page 0xff00 before opening it.
+ACTION!="remove", SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="484a", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess", SYMLINK+="aqua-120x"
+
+# Grant the active session access only to the Aqua CDC ACM control interface.
+# usb_id provides these properties; combining all four excludes arbitrary ACM ttys.
+ACTION!="remove", SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="484a", ENV{ID_USB_INTERFACE_NUM}=="00", ENV{ID_USB_DRIVER}=="cdc_acm", TAG+="uaccess", SYMLINK+="aqua-120x-serial"

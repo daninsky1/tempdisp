@@ -1,0 +1,5 @@
+kind,preferred_va,target,evidence,payload
+direct_write,0x14000518f,"QIODevice::write(QByteArray const&)","slotSendData checks transport pointer and isOpen before IAT call","caller-supplied QByteArray"
+signal_emit,0x14004d390,QMetaObject::activate,"emitSendData signal index 4; called by builder at 0x140003066","23-byte transformed telemetry"
+meta_dispatch,0x14004dca9,slotSendData,"Transport qt_static_metacall dispatch case; calls 0x140005160","caller-supplied QByteArray"
+meta_dispatch,0x14004ddf4,slotSendData,"Transport qt_metacall dispatch case; calls 0x140005160","caller-supplied QByteArray"

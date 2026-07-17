@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(PkgConfig)
+pkg_check_modules(HIDAPI REQUIRED IMPORTED_TARGET hidapi-hidraw)
+
+include("${CMAKE_CURRENT_LIST_DIR}/AquaTargets.cmake")
+
+check_required_components(Aqua)
