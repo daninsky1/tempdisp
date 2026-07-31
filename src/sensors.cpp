@@ -193,10 +193,10 @@ AquaMetrics metricsFromLinuxSensors(const LinuxSensorValues& sensors) {
     return metrics;
 }
 
-AquaMetrics cpuTemperatureMetrics(std::uint8_t temperature) {
+AquaMetrics cpuTemperatureMetrics(std::uint8_t temperature_value, bool fahrenheit) {
     AquaMetrics metrics;
-    metrics.connected = true;
-    metrics.cpu_temperature = temperature;
+    metrics.fahrenheit = fahrenheit;
+    metrics.cpu_temperature = temperature_value;
     return metrics;
 }
 

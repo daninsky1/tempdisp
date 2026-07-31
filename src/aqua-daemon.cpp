@@ -2,6 +2,7 @@
 #include "aqua/protocol.hpp"
 #include "aqua/sensors.hpp"
 #include "aqua/serial.hpp"
+#include "aqua/settings.hpp"
 
 #include <cerrno>
 #include <chrono>
@@ -9,7 +10,9 @@
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <thread>
@@ -79,6 +82,37 @@ int run(bool verbose) {
         throw std::runtime_error("aqua-daemon refuses to run as root");
     }
 
+    aqua::TemperatureSettings settings;
+    std::optional<std::string> last_settings_error;
+    bool log_next_frame = true;
+    const auto settings_path = aqua::defaultSettingsPath();
+    const auto refresh_settings = [&]() {
+        try {
+            const auto loaded = aqua::loadTemperatureSettings(settings_path);
+            if (loaded != settings || last_settings_error) {
+                settings = loaded;
+                log_next_frame = true;
+                log("info", "settings-loaded path=" + settings_path.string() +
+                                " offset-celsius=" +
+                                std::to_string(settings.offset_celsius) +
+                                " display-unit=" +
+                                (settings.display_unit == aqua::TemperatureUnit::celsius
+                                     ? "C"
+                                     : "F"));
+            }
+            last_settings_error.reset();
+        } catch (const std::exception& error) {
+            const std::string message = error.what();
+            if (!last_settings_error || *last_settings_error != message) {
+                log("warning", "settings-invalid path=" + settings_path.string() +
+                                   " error=\"" + message +
+                                   "\"; keeping last valid settings");
+                last_settings_error = message;
+            }
+        }
+    };
+    refresh_settings();
+
     const auto first_temperature = aqua::collectCpuTemperature();
     if (!first_temperature) {
         throw std::runtime_error("k10temp CPU temperature is unavailable");
@@ -119,11 +153,19 @@ int run(bool verbose) {
     std::size_t frames_sent = 0;
     auto next_update = std::chrono::steady_clock::now();
     while (stop_requested == 0) {
+        refresh_settings();
         const auto temperature = aqua::collectCpuTemperature();
         if (!temperature) {
             log("warning", "k10temp unavailable; skipping this update");
         } else {
-            const auto frame = aqua::encodeFrame(aqua::cpuTemperatureMetrics(*temperature));
+            const auto corrected_temperature_celsius =
+                aqua::applyTemperatureOffset(*temperature, settings.offset_celsius);
+            const bool fahrenheit =
+                settings.display_unit == aqua::TemperatureUnit::fahrenheit;
+            const auto transmitted_temperature = aqua::temperatureForProtocol(
+                corrected_temperature_celsius, settings.display_unit);
+            const auto frame = aqua::encodeFrame(aqua::cpuTemperatureMetrics(
+                transmitted_temperature, fahrenheit));
             const auto result = aqua::writeAquaFrameConfiguredOnce(fd.get(), frame);
             if (result.write_return != static_cast<std::ptrdiff_t>(frame.size()) ||
                 result.partial || result.drain_return != 0) {
@@ -135,11 +177,18 @@ int run(bool verbose) {
                     std::generic_category(), "Aqua telemetry write");
             }
             ++frames_sent;
-            if (verbose || frames_sent == 1U) {
+            if (verbose || frames_sent == 1U || log_next_frame) {
                 log("info", "frame=" + std::to_string(frames_sent) +
-                                " cpu-temperature-c=" + std::to_string(*temperature) +
+                                " cpu-temperature-sensor-c=" + std::to_string(*temperature) +
+                                " cpu-temperature-corrected-c=" +
+                                std::to_string(corrected_temperature_celsius) +
+                                " cpu-temperature-sent=" +
+                                std::to_string(transmitted_temperature) +
+                                " unit=" + (fahrenheit ? "F" : "C") +
+                                " fahrenheit-flag=" + (fahrenheit ? "1" : "0") +
                                 " bytes=23" +
                                 (verbose ? " payload=" + aqua::format_hex(frame) : ""));
+                log_next_frame = false;
             }
         }
 

@@ -28,8 +28,12 @@ requested 1,000,000 baud/8N1/no flow control, waited six seconds, issued exactly
 five 23-byte writes at 1 Hz, held the already-open descriptor for four seconds,
 and closed it. It had no retry or unbounded loop. No HID interface was opened.
 
-All fields other than `connected=1` and CPU temperature were zero. The logical
-temperatures were 31, 32, 33, 34, and 35.
+All fields other than offset 1 (`1`) and CPU temperature were zero. The logical
+temperatures were 31, 32, 33, 34, and 35. The test was originally documented
+with offset 1 named `connected`; later static analysis established that the
+official application places `isShowFah` there. Since this sequence did not vary
+the byte, it proves temperature transport and refresh timing but not its
+semantics or the physical C/F behavior.
 
 ## usbmon evidence
 

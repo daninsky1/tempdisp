@@ -57,20 +57,40 @@ mapping unresolved. See `captures/real-device/third-frame-hold10-metadata.md`.
 The user clarified that blanking occurred 1-3 seconds after the frame, before
 the ten-second hold ended. Session close is therefore not the immediate cause.
 
-Before that periodic test, an external Aqua 240X reference introduced a more
-discriminating single-frame experiment: it identifies offset 1 as `connected`
-and always sends one, while all our real tests sent zero. A fixed CPU value of
-33 with offset 1 set to one should be tested once with the validated six-second
-delay and ten-second hold. See `external-reference-240x.md`.
+Before that periodic test, an external Aqua 240X reference introduced what was
+then considered a more discriminating single-frame experiment: its driver
+names offset 1 `connected` and always sends one, while all our earlier real
+tests sent zero. This motivated a fixed CPU value of 33 with offset 1 set to
+one, the validated six-second delay and a ten-second hold. See
+`external-reference-240x.md`. The external name was not backed by a published
+capture or a zero-versus-one comparison.
 
-That test succeeded: the 120X displayed exactly `33 C`. Offset 1 is now
-confirmed as connected/display-active and offset 2 as direct integer Celsius.
+That frame was accepted and the 120X displayed exactly `33 C`. At the time this
+was recorded as confirmation of `connected/display-active`; static
+reassessment now shows that conclusion was too strong. In the official
+application `isConnected` is a distinct local field that only controls whether
+the handler sends, while `isShowFah` is the value appended at offset 1 (`0` for
+Celsius, `1` for Fahrenheit). Because the real runs changed more than offset 1,
+they were not an A/B unit test. The `33 C` result confirms frame acceptance and
+offset 2 as the direct displayed integer, but not the meaning or physical
+polarity of offset 1.
+
 The display still expired after a few seconds. A subsequent bounded test sent
 31, 32, 33, 34 and 35 C at 1 Hz. All five values appeared in order without
 flicker, usbmon recorded exactly five successful writes, and the display
 blanked a few seconds after updates stopped. This confirms the refresh
 watchdog. See `captures/real-device/fifth-sequence-31-35-metadata.md`.
 
-No further exploratory protocol write is required. Any next real-device stage
-must be a separately reviewed updater with exact device validation, a bounded
-failure policy, and clean shutdown behavior.
+No further exploratory write is required for transport, temperature mapping or
+refresh timing. One narrowly scoped unit-selector test remains pending: send
+equal bounded 1 Hz blocks with the raw numeric temperature fixed at a safe 33,
+varying only offset 1 between zero and one, and repeat with the order reversed.
+Do not convert 33 C to 91 F until the suffix behavior is known, because an
+unrecognized selector could present 91 as Celsius and trigger the display's
+high-temperature indication. This isolates the selector only; it does not
+assert that the official application always sends Celsius. Its Fahrenheit
+click prepares a converted value once, while each later
+`onData_cpu_tempChanged` update writes raw Celsius with the selector still
+enabled. What the physical firmware expects remains unknown. Any next real-device stage must retain exact
+device validation, a bounded failure policy, usbmon evidence and clean shutdown
+behavior.

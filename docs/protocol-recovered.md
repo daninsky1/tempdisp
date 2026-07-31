@@ -15,8 +15,9 @@ interface. The decisive test sent logical CPU temperatures 31 through 35 at
 one-second intervals. usbmon recorded exactly five successful 23-byte bulk OUT
 transfers and the display showed `31`, `32`, `33`, `34`, and `35 C` in order,
 without flicker. It blanked a few seconds after updates stopped. Frame format,
-temperature mapping, activation flag, and the one-second refresh schedule are
-therefore confirmed on the physical Aqua 120X.
+temperature mapping, and the one-second refresh schedule are therefore
+confirmed on the physical Aqua 120X. Every frame in that sequence used byte 1
+equal to one, so it did not isolate that byte's physical effect.
 
 A second controlled test waited 6.001 seconds after CDC control-line assertion.
 The display then turned off after the frame and immediate close. usbmon shows
@@ -72,8 +73,8 @@ counter, length byte, escaping, terminator, or separate framing byte.
 | Offset | Size | Field | Endianness | Transformation | Evidence |
 |---:|---:|---|---|---|---|
 | 0 | 1 | command `0x74` | n/a | none | static append; all dynamic frames |
-| 1 | 1 | connected/display-active flag (`0` inactive, `1` active) | n/a | none | fixed 33 test on real 120X plus Aqua 240X reference |
-| 2 | 1 | CPU temperature, integer degrees | n/a | XOR `0x02` | meta-method 15; cases A/B |
+| 1 | 1 | official Fahrenheit selector (`0` Celsius, `1` Fahrenheit) | n/a | none | Qt `isShowFah`; controlled C/F cases B/C |
+| 2 | 1 | CPU temperature numeric field; Celsius mapping confirmed for tested vectors | n/a | XOR `0x02` | meta-method 15; cases A/B; real 31-35 sequence |
 | 3 | 2 | CPU fan speed | big-endian | XOR each byte | `set_send_cpu_fan_speed`; builder |
 | 5 | 1 | CPU utilization percentage | n/a | XOR `0x02` | meta-method 17; builder |
 | 6 | 2 | CPU frequency in MHz | big-endian | XOR each byte | QML `MHz`; meta-method 16 |
@@ -87,10 +88,22 @@ counter, length byte, escaping, terminator, or separate framing byte.
 
 Fan values are raw unsigned integers. The UI contains both `RPM` and `%(PWM)`,
 so the physical unit follows the selected HWiNFO sensor; the transport itself
-does not encode a fan-unit flag. Temperature fields remain numerically unchanged
-when the Windows Qt property changes; only offset 1 changes. The real 120X
-fixed-value test confirmed that this wire byte must be treated as `connected`,
-despite the generic Windows Qt name. See `external-reference-240x.md`.
+does not encode a fan-unit flag. The controlled Cases B/C patched the relevant
+builder loads and intentionally kept their temperature numbers identical, so
+only offset 1 changed. This proves the selector encoding but not the official
+application's QML numeric policy. The Fahrenheit click path sets
+`isShowFah=true` and immediately calls the CPU-temperature setter with
+`data_cpu_temp_F = C * 9 / 5 + 32`. Each later `onData_cpu_tempChanged` handler
+writes raw `data_cpu_temp` in Celsius again while leaving the selector enabled.
+
+The official application also keeps `isConnected` as a distinct internal state
+that gates frame construction rather than occupying a wire field. A historical
+real-120X test with byte 1 equal to one displayed `33 C`, but it changed no
+byte-1 control case under otherwise identical conditions. It therefore proves
+that such a frame is accepted, not that byte 1 means connected or that the unit
+selector is ignored. Controlled physical selector and numeric-policy tests
+remain pending. See `external-reference-240x.md` for the origin of the earlier
+interpretation.
 
 Transport bounds are exact: one-byte values `0..255`, two-byte values
 `0..65535`, and memory values `0..4294967295`. Nominal percentage inputs are
@@ -114,13 +127,28 @@ inputs: CPU temp=11, GPU temp=22, RAM usage=33, Celsius
 wire:   74 00 09 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 14 23
 ```
 
-Case C originally varied the ambiguous flag; the later real-device test proves
-that value one means connected/display-active on the 120X:
+Case C changes only the official Fahrenheit selector from Case B:
 
 ```text
-inputs: CPU temp=11, GPU temp=22, RAM usage=33, connected
+inputs: CPU temp=11, GPU temp=22, RAM usage=33, Fahrenheit selector
 wire:   74 01 09 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 14 23
 ```
+
+Cases B and C prove the official application's wire encoding but were captured
+against a fake serial peer, not the physical display. Because their builder
+loads were patched directly, they do not reproduce the QML click's simultaneous
+converted-temperature setter call or the later raw-Celsius updates. The later
+byte-1-equals-1 hardware test was not an A/B comparison, so both the selector's
+visible effect and the correct Fahrenheit numeric policy on the Aqua 120X
+remain unconfirmed.
+
+On 2026-07-31 the installed daemon reloaded C and F settings and logged byte 1
+changing from zero to one while successful 23-byte writes continued at 1 Hz.
+The user observed that the physical suffix remained `C`. This operational test
+was not a fixed-temperature usbmon capture, so it does not rule out an unknown
+initialization requirement, but it shows that this 120X did not honor the
+official selector in the tested path. The Linux daemon now sends a converted
+numeric Fahrenheit fallback together with byte 1 equal to one.
 
 For example, Case A CPU is `0x0a XOR 0x02 = 0x08`; GPU is
 `0x14 XOR 0x02 = 0x16`; RAM is `0x1e XOR 0x02 = 0x1c`. Applying the same XOR

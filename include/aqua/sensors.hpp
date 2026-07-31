@@ -34,8 +34,9 @@ struct LinuxSensorValues {
 // Only available Linux fields are copied. Unsupported GPU/fan/VRAM fields stay zero.
 [[nodiscard]] AquaMetrics metricsFromLinuxSensors(const LinuxSensorValues& sensors);
 
-// Builds a frame input containing only the connected flag and CPU temperature.
+// Builds a frame input containing only the unit flag and CPU temperature value.
 // All unsupported/unused fields remain explicitly zero.
-[[nodiscard]] AquaMetrics cpuTemperatureMetrics(std::uint8_t temperature);
+[[nodiscard]] AquaMetrics cpuTemperatureMetrics(
+    std::uint8_t temperature_value, bool fahrenheit = false);
 
 }  // namespace aqua

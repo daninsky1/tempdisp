@@ -14,7 +14,7 @@ from protocol_codec import Telemetry, encode
 def main() -> int:
     executable = pathlib.Path(sys.argv[1])
     values = Telemetry(
-        connected=True,
+        fahrenheit=True,
         cpu_temp=61,
         cpu_fan=0x0102,
         cpu_usage=73,
@@ -28,7 +28,7 @@ def main() -> int:
         ram_usage=42,
     )
     command = [
-        str(executable), "encode", "--connected",
+        str(executable), "encode", "--fahrenheit",
         "--cpu-temp", "61", "--cpu-fan", "258", "--cpu-usage", "73",
         "--cpu-frequency", "4660", "--gpu-usage", "84",
         "--gpu-frequency", "22136", "--vram-used", "16909060",

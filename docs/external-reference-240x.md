@@ -1,9 +1,10 @@
 # External Aqua 240X reference comparison
 
-Source reviewed statically: `alexpedrozawd/pichau-aqua-240x-linux-driver`,
-commit `960eddbc8b44a453941674b259cc1be0fc6c198b` dated 2026-07-14. No code,
-installer, udev rule, or service from the external repository was executed or
-installed.
+Source reviewed statically:
+[`alexpedrozawd/pichau-aqua-240x-linux-driver`](https://github.com/alexpedrozawd/pichau-aqua-240x-linux-driver),
+commit [`960eddbc8b44a453941674b259cc1be0fc6c198b`](https://github.com/alexpedrozawd/pichau-aqua-240x-linux-driver/commit/960eddbc8b44a453941674b259cc1be0fc6c198b)
+dated 2026-07-14. No code, installer, udev rule, or service from the external
+repository was executed or installed.
 
 ## Agreements
 
@@ -21,21 +22,37 @@ The Aqua 240X reference independently reports the same:
 These points agree with our independent static reconstruction, fake-serial
 captures, and three real-device usbmon captures.
 
-## Resolved disagreement: offset 1
+## Reassessment of offset 1
 
-Our static reconstruction names offset 1 from the Windows application's Qt
-state as `isShowFah`, producing `0` for Celsius and `1` for Fahrenheit. The
-external 240X driver names the same byte `connected`, defaults it to `1`, and
-states that hardware tests used this form successfully.
+The official Windows application has two distinct fields. `isConnected`
+controls port opening and prevents the telemetry handler from sending while
+the transport is unavailable; it is not appended to the message. The separate
+Qt field `isShowFah` is appended as offset 1. Its setter, persisted `Show Fah`
+setting, default value and UI label establish the application's convention:
+`0` for Celsius and `1` for Fahrenheit.
+
+The external 240X driver names the same byte `connected`, defaults it to `1`,
+and states that hardware tests used this form successfully. It does not expose
+a Celsius/Fahrenheit option, publish a raw capture that associates the byte
+with connection state, or report a controlled comparison of zero and one.
+Its field name is therefore an implementation assumption, not independent
+proof of the byte's meaning.
 
 The first three real Aqua 120X frames used offset 1 equal to zero. A fourth test
 used offset 1 equal to one and fixed CPU temperature 33; the physical display
-showed exactly `33 C`. The 120X therefore confirms the external repository's
-`connected` interpretation for wire behavior.
+showed exactly `33 C`. Those runs differed in timing, session lifetime and
+temperature and were not a controlled A/B test. The fourth run proves that the
+frame was accepted and that offset 2 carried the displayed numeric value; it
+does not prove a `connected` meaning or disprove `isShowFah`. Production codecs
+therefore model offset 1 as the official application's Fahrenheit selector,
+while its polarity and support on the physical 120X remain to be validated.
 
-The discrepancy is best explained by a misleading or repurposed Qt property
-name in the generic Windows application. Production codecs now name the field
-`connected` and default it to true.
+This field identification does not settle what the physical firmware expects
+in the numeric field. The compiled official QML sets the Fahrenheit flag and a
+converted `C * 9 / 5 + 32` value together on the click, but each later
+`onData_cpu_tempChanged` update writes raw Celsius again while leaving the flag
+enabled. The controlled fake-serial cases patched the flag load directly and
+do not exercise either QML path.
 
 ## External hardware claims
 
@@ -48,15 +65,18 @@ treat them as strong leads rather than proof for our hardware.
 
 ## Safest discriminating test
 
-The next 120X experiment should use a fixed CPU temperature of 33, offset 1 set
-to one, unsupported fields zero, the established six-second delay, exactly one
-frame, and a bounded ten-second open hold. Expected outcomes:
+Transport and the one-second watchdog are already confirmed. The remaining
+120X experiment should send two equal, bounded 1 Hz blocks with a safe fixed
+numeric temperature such as 33 and every other byte identical. One block uses
+offset 1 equal to zero and the other uses one; a second run should reverse the
+order to exclude startup or timeout effects. usbmon and a visual recording
+should cover the complete comparison.
 
-- display shows 33: CPU mapping and connected/mode flag gain strong support;
-- display shows another value: byte mapping remains model-specific;
-- display blanks after 1-3 seconds: the refresh watchdog is independent of the
-  flag;
-- display remains lit for the full hold: the flag participates in connection
-  state.
-
-Only after that discrimination should a small fixed-count 1 Hz test be run.
+The numeric field must remain 33 in both blocks until the suffix behavior is
+known. Converting it to 91 before confirming Fahrenheit could instead display
+`91 C` and trigger the cooler's high-temperature indication. A suffix change
+would validate the selector; no change would show only that this 120X firmware
+ignored it under the tested conditions. Until this A/B test is complete, no
+claim about physical polarity, conversion, or firmware support is proven. This
+test deliberately isolates the selector; it does not decide which numeric form
+the Aqua 120X firmware expects when that selector is enabled.

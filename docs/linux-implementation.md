@@ -44,7 +44,7 @@ aquactl dry-run --sensors
 aquactl inspect-device
 ```
 
-Numeric options are range-checked against their protocol widths. Decimal and `0x`-prefixed hexadecimal input are accepted. `decode` rejects a frame unless it has exactly 23 bytes, command `0x74`, and a unit flag of 0 or 1.
+Numeric options are range-checked against their protocol widths. Decimal and `0x`-prefixed hexadecimal input are accepted. `decode` rejects a frame unless it has exactly 23 bytes, command `0x74`, and a unit flag of 0 or 1. The codec models that byte after the official application's `isShowFah` field: 0 means Celsius and 1 means Fahrenheit. The application's distinct `isConnected` state only gates transmission and is not encoded in this frame.
 
 `dry-run` prints the typed input values, logical frame, transmitted frame, byte count, and a decode of that transmitted frame. It also prints `serial_opened=no bytes_written=0`.
 
@@ -71,7 +71,18 @@ documented in `captures/real-device/fifth-sequence-31-35-metadata.md`.
 ## User daemon
 
 The first daemon MVP deliberately narrows sensor collection to `k10temp` CPU
-temperature. It sets `connected=1`, leaves all other fields zero, waits six
-seconds after opening the validated CDC tty, and refreshes at 1 Hz. On SIGTERM
-or SIGINT it closes the tty without a shutdown frame. Installation, lifecycle,
-reconnect behavior and commands are documented in `daemon.md`.
+temperature. It sets byte 1 from the configured display unit using the official
+application's convention (`isShowFah=0` for Celsius and `isShowFah=1` for
+Fahrenheit), leaves all other fields zero, waits six seconds after opening the
+validated CDC tty, and refreshes at 1 Hz. The prior `connected` name for this
+byte has been retired: connection is a separate local state in the official
+application. The current Linux path keeps the numeric CPU field in Celsius
+in C mode. In F mode it sets `isShowFah=1` and sends the rounded converted
+numeric value as a compatibility fallback. The compiled official QML sends a
+converted value once on the Fahrenheit click, then every later
+`onData_cpu_tempChanged` update writes raw Celsius again while leaving the
+selector enabled. The tested 120X kept its `C` suffix during an operational
+C-to-F transition, so the fallback changes only the useful number and may
+trigger its high-temperature color. On SIGTERM or SIGINT it closes the tty
+without a shutdown frame. Installation, lifecycle, reconnect behavior and
+commands are documented in `daemon.md`.

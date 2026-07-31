@@ -26,9 +26,9 @@ constexpr std::array<std::uint8_t, aqua::frame_size> case_c{
     0x02, 0x02, 0x02, 0x02, 0x02, 0x14, 0x23,
 };
 
-aqua::AquaMetrics primary(std::uint8_t cpu, std::uint8_t gpu, std::uint8_t ram, bool connected) {
+aqua::AquaMetrics primary(std::uint8_t cpu, std::uint8_t gpu, std::uint8_t ram, bool fahrenheit) {
     aqua::AquaMetrics metrics;
-    metrics.connected = connected;
+    metrics.fahrenheit = fahrenheit;
     metrics.cpu_temperature = cpu;
     metrics.gpu_temperature = gpu;
     metrics.ram_usage = ram;
@@ -43,9 +43,9 @@ TEST_CASE("recovered controlled vectors encode exactly") {
     CHECK(aqua::encodeFrame(primary(11, 22, 33, true)) == case_c);
 }
 
-TEST_CASE("external Aqua 240X connected CPU 33 vector is reproduced exactly") {
+TEST_CASE("captured Fahrenheit-flag CPU 33 vector is reproduced exactly") {
     aqua::AquaMetrics metrics;
-    metrics.connected = true;
+    metrics.fahrenheit = true;
     metrics.cpu_temperature = 33;
     constexpr std::array<std::uint8_t, aqua::frame_size> expected{
         0x74, 0x01, 0x23, 0x02, 0x02, 0x02, 0x02, 0x02,
@@ -57,7 +57,7 @@ TEST_CASE("external Aqua 240X connected CPU 33 vector is reproduced exactly") {
 
 TEST_CASE("maximum integers use explicit big endian layout") {
     aqua::AquaMetrics metrics{
-        .connected = true,
+        .fahrenheit = true,
         .cpu_temperature = 0xff,
         .cpu_fan = 0xffff,
         .cpu_usage = 0xff,
@@ -84,7 +84,7 @@ TEST_CASE("maximum integers use explicit big endian layout") {
 
 TEST_CASE("round trip preserves every field") {
     const aqua::AquaMetrics metrics{
-        .connected = false,
+        .fahrenheit = false,
         .cpu_temperature = 61,
         .cpu_fan = 0x0102,
         .cpu_usage = 73,
@@ -118,7 +118,7 @@ TEST_CASE("invalid frame sizes and headers have clear errors") {
 
 TEST_CASE("XOR excludes offsets zero and one and applies exactly once elsewhere") {
     const aqua::AquaMetrics metrics{
-        .connected = true,
+        .fahrenheit = true,
         .cpu_temperature = 0x10,
         .cpu_fan = 0x2030,
         .cpu_usage = 0x40,

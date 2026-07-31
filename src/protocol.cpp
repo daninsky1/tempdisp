@@ -36,7 +36,7 @@ std::uint32_t read_u32(std::span<const std::uint8_t> bytes, std::size_t offset) 
 AquaFrame makeLogicalFrame(const AquaMetrics& metrics) {
     AquaFrame frame{};
     frame[0] = telemetry_command;
-    frame[1] = metrics.connected ? 1U : 0U;
+    frame[1] = metrics.fahrenheit ? 1U : 0U;
     frame[2] = metrics.cpu_temperature;
     append_u16(frame, 3, metrics.cpu_fan);
     frame[5] = metrics.cpu_usage;
@@ -69,7 +69,7 @@ AquaMetrics decodeFrame(std::span<const std::uint8_t> transmitted) {
         throw std::invalid_argument("Aqua telemetry frame has an invalid command byte");
     }
     if (transmitted[1] > 1U) {
-        throw std::invalid_argument("Aqua telemetry frame has an invalid connected flag");
+        throw std::invalid_argument("Aqua telemetry frame has an invalid Fahrenheit flag");
     }
 
     AquaFrame logical{};
@@ -81,7 +81,7 @@ AquaMetrics decodeFrame(std::span<const std::uint8_t> transmitted) {
     }
 
     return AquaMetrics{
-        .connected = logical[1] != 0U,
+        .fahrenheit = logical[1] != 0U,
         .cpu_temperature = logical[2],
         .cpu_fan = read_u16(logical, 3),
         .cpu_usage = logical[5],

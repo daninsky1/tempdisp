@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TempDisp
+Comment=Configure a temperatura exibida no Aqua 120X
+Exec=tempdisp
+Icon=preferences-system
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupNotify=true
+StartupWMClass=io.github.daninsky1.tempdisp

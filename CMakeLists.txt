@@ -8,6 +8,7 @@ include(CMakePackageConfigHelpers)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(HIDAPI REQUIRED IMPORTED_TARGET hidapi-hidraw)
+pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4>=4.22)
 
 add_library(aqua
     src/diagnostics.cpp
@@ -16,6 +17,7 @@ add_library(aqua
     src/protocol.cpp
     src/sensors.cpp
     src/serial.cpp
+    src/settings.cpp
 )
 add_library(Aqua::aqua ALIAS aqua)
 
@@ -59,6 +61,11 @@ target_compile_features(aqua-daemon PRIVATE cxx_std_20)
 target_link_libraries(aqua-daemon PRIVATE Aqua::aqua)
 aqua_enable_warnings(aqua-daemon)
 
+add_executable(tempdisp src/tempdisp.cpp)
+target_compile_features(tempdisp PRIVATE cxx_std_20)
+target_link_libraries(tempdisp PRIVATE Aqua::aqua PkgConfig::GTK4)
+aqua_enable_warnings(tempdisp)
+
 if(BUILD_TESTING)
     find_package(Catch2 3 REQUIRED)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
@@ -69,6 +76,7 @@ if(BUILD_TESTING)
         tests/protocol_tests.cpp
         tests/sensors_tests.cpp
         tests/serial_tests.cpp
+        tests/settings_tests.cpp
     )
     target_compile_features(aqua-tests PRIVATE cxx_std_20)
     target_link_libraries(aqua-tests PRIVATE Aqua::aqua Catch2::Catch2WithMain)
@@ -85,6 +93,8 @@ if(BUILD_TESTING)
     )
 
     add_test(NAME aqua-daemon-help COMMAND $<TARGET_FILE:aqua-daemon> --help)
+    add_test(NAME tempdisp-help COMMAND $<TARGET_FILE:tempdisp> --help)
+    add_test(NAME tempdisp-version COMMAND $<TARGET_FILE:tempdisp> --version)
 
     add_test(
         NAME wine-isolation-discovers-only-the-aqua-interface
@@ -92,7 +102,7 @@ if(BUILD_TESTING)
     )
 endif()
 
-install(TARGETS aqua aqua-info aqua-monitor aqua-serial-monitor aquactl aqua-daemon
+install(TARGETS aqua aqua-info aqua-monitor aqua-serial-monitor aquactl aqua-daemon tempdisp
     EXPORT AquaTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -119,6 +129,9 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/AquaConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Aqua
 )
-install(FILES systemd/aqua-daemon.service
+install(FILES systemd/tempdisp.service
     DESTINATION ${CMAKE_INSTALL_DATADIR}/aqua-driver/systemd/user
+)
+install(FILES data/io.github.daninsky1.tempdisp.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )

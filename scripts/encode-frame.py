@@ -14,10 +14,10 @@ def main() -> int:
         "gpu-temp", "ram-usage",
     ):
         parser.add_argument(f"--{name}", required=True, type=lambda x: int(x, 0))
-    parser.add_argument("--disconnected", action="store_true")
+    parser.add_argument("--fahrenheit", action="store_true")
     args = parser.parse_args()
     fields = vars(args)
-    fields["connected"] = not fields.pop("disconnected")
+    fields["fahrenheit"] = fields.pop("fahrenheit")
     values = Telemetry(**fields)
     print(f"plain={build_plain_frame(values).hex(' ')}")
     print(f"transmitted={encode(values).hex(' ')}")

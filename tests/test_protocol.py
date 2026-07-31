@@ -22,7 +22,7 @@ COMMON = dict(
 class ProtocolTest(unittest.TestCase):
     def test_case_a_known_vector(self):
         values = Telemetry(cpu_temp=10, gpu_temp=20, ram_usage=30,
-                           connected=False, **COMMON)
+                           fahrenheit=False, **COMMON)
         plain = bytes.fromhex(
             "74 00 0a 01 02 34 12 34 56 56 78 01 02 03 04 "
             "12 34 56 78 56 78 14 1e"
@@ -35,11 +35,11 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(encode(values), transmitted)
         self.assertEqual(decode(transmitted), values)
 
-    def test_case_b_and_c_differ_only_in_connected_flag(self):
+    def test_case_b_and_c_differ_only_in_fahrenheit_flag(self):
         case_b = Telemetry(cpu_temp=11, gpu_temp=22, ram_usage=33,
-                           connected=False, **COMMON)
+                           fahrenheit=False, **COMMON)
         case_c = Telemetry(cpu_temp=11, gpu_temp=22, ram_usage=33,
-                           connected=True, **COMMON)
+                           fahrenheit=True, **COMMON)
         b = encode(case_b)
         c = encode(case_c)
         self.assertEqual(b[1], 0)

@@ -62,3 +62,26 @@ method 24 set_send_gpu_temperature  -> +0x34
 method 25 set_send_ram_usage        -> +0x38
 method 26 handlerCheckConnected     -> 0x140002ce0
 ```
+
+## Celsius/Fahrenheit policy in the compiled QML
+
+The embedded QV4 unit starts at file offset `0x248aa60`. Its C/F switch callback
+(function 279, record `+0x9210`) sets `isShowFah` and immediately writes the
+matching CPU value: the Fahrenheit branch calls
+`set_send_cpu_temperature(root.data_cpu_temp_F)`, while the Celsius branch calls
+`set_send_cpu_temperature(root.data_cpu_temp)`. Function 18 (record `+0x1e28`)
+defines `data_cpu_temp_F` as `data_cpu_temp * 9 / 5 + 32`.
+
+This conversion is only sent by the switch callback. The normal temperature
+change handler (function 21, record `+0x21a0`) always calls
+`set_send_cpu_temperature(root.data_cpu_temp)`, even while `isShowFah` remains
+true. There is no `onData_cpu_temp_FChanged` handler in the compiled unit.
+Consequently, a click to F sends one converted value, but subsequent sensor
+updates put the Celsius value back into native field `+0x1c` while frame byte 1
+continues to be 1.
+
+The fake-PTY cases B and C do not exercise this QML policy. The controlled-case
+patcher replaces the builder loads directly (unit at file offset `0x2171`, CPU
+temperature at `0x21a9`), fixing CPU/GPU/RAM to `(11, 22, 33)` and changing only
+the unit from 0 to 1. Their identical CPU byte therefore intentionally isolates
+frame byte 1 rather than representing a GUI unit change.

@@ -97,7 +97,7 @@ TEST_CASE("CPU temperature daemon metrics leave every other field zero") {
     CHECK(*temperature == 35);
 
     const auto metrics = aqua::cpuTemperatureMetrics(*temperature);
-    CHECK(metrics.connected);
+    CHECK_FALSE(metrics.fahrenheit);
     CHECK(metrics.cpu_temperature == 35);
     CHECK(metrics.cpu_fan == 0);
     CHECK(metrics.cpu_usage == 0);
@@ -109,4 +109,8 @@ TEST_CASE("CPU temperature daemon metrics leave every other field zero") {
     CHECK(metrics.gpu_fan == 0);
     CHECK(metrics.gpu_temperature == 0);
     CHECK(metrics.ram_usage == 0);
+
+    const auto fahrenheit_metrics = aqua::cpuTemperatureMetrics(*temperature, true);
+    CHECK(fahrenheit_metrics.fahrenheit);
+    CHECK(fahrenheit_metrics.cpu_temperature == 35);
 }

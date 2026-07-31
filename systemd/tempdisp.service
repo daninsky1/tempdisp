@@ -1,5 +1,5 @@
 [Unit]
-Description=Pichau Aqua 120X CPU temperature display
+Description=TempDisp CPU temperature display service
 StartLimitIntervalSec=0
 
 [Service]

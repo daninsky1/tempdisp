@@ -27,7 +27,7 @@ class Telemetry:
     gpu_fan: int
     gpu_temp: int
     ram_usage: int
-    connected: bool = True
+    fahrenheit: bool = False
 
 
 _WIDTHS = {
@@ -58,7 +58,7 @@ def build_plain_frame(values: Telemetry) -> bytes:
     for name, width in _WIDTHS.items():
         _checked(getattr(values, name), width, name)
 
-    frame = bytearray((COMMAND, int(values.connected)))
+    frame = bytearray((COMMAND, int(values.fahrenheit)))
     frame.append(values.cpu_temp)
     frame.extend(values.cpu_fan.to_bytes(2, "big"))
     frame.append(values.cpu_usage)
@@ -108,7 +108,7 @@ def decode(transmitted: bytes) -> Telemetry:
         gpu_fan=int.from_bytes(plain[19:21], "big"),
         gpu_temp=plain[21],
         ram_usage=plain[22],
-        connected=bool(plain[1]),
+        fahrenheit=bool(plain[1]),
     )
 
 

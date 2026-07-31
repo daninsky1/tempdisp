@@ -1,6 +1,6 @@
 # Analise do software oficial para Windows
 
-Data da analise: 2026-07-17. Estado: extracao e analise estatica concluidas; instalacao e primeira execucao ainda nao realizadas.
+Data da analise: 2026-07-17. Estado: extracao e analise estatica concluidas; instalacao e primeira execucao ainda nao realizadas. Reavaliacao do offset 1: 2026-07-31.
 
 Nenhum binario Windows foi executado para produzir este documento. O dispositivo USB e suas interfaces nao foram abertos.
 
@@ -86,11 +86,11 @@ A rotina em torno de `0x140002ce0` constroi um `QByteArray` com 23 bytes, emite 
 | Offset | Tamanho | Valor antes do XOR | Interpretacao candidata | Confianca |
 |---:|---:|---|---|---|
 | 0 | 1 | `0x74` | comando/cabecalho | alta para o byte; baixa para o nome |
-| 1 | 1 | booleano | nome Qt sugere Fahrenheit; hardware 120X confirmou `connected` | alta para comportamento no fio |
-| 2 | 1 | campo de 8 bits | fan da CPU | media |
-| 3 | 2 | big-endian | utilizacao da CPU | media |
-| 5 | 1 | campo de 8 bits | frequencia da CPU | media |
-| 6 | 2 | big-endian | temperatura da CPU | media |
+| 1 | 1 | booleano | `isShowFah`: `0` para Celsius, `1` para Fahrenheit | alta para a intencao do aplicativo; pendente no 120X |
+| 2 | 1 | campo de 8 bits | temperatura numerica da CPU | alta; confirmada pelos vetores reais 31-35 |
+| 3 | 2 | big-endian | fan da CPU | media |
+| 5 | 1 | campo de 8 bits | utilizacao da CPU | media |
+| 6 | 2 | big-endian | frequencia da CPU em MHz | media |
 | 8 | 1 | campo de 8 bits | utilizacao da GPU | media |
 | 9 | 2 | big-endian | frequencia da GPU | media |
 | 11 | 4 | big-endian | VRAM usada | media |
@@ -99,9 +99,43 @@ A rotina em torno de `0x140002ce0` constroi um `QByteArray` com 23 bytes, emite 
 | 21 | 1 | campo de 8 bits | temperatura da GPU | media |
 | 22 | 1 | campo de 8 bits | uso de RAM | media |
 
+### Reavaliacao do offset 1
+
+A desassemblagem separa dois estados que antes haviam sido confundidos. O
+campo interno `isConnected`, no offset `+0x3c` do objeto, faz a rotina tentar
+abrir a porta e impede que ela monte ou envie um frame enquanto a conexao nao
+estiver pronta. Ele nao e anexado a mensagem. Depois dessa verificacao, a
+rotina carrega outro campo, no offset `+0x3f`, e o anexa imediatamente depois
+de `0x74`, formando o byte 1.
+
+O metaobjeto Qt identifica `+0x3f` como `isShowFah`. `setIsShowFah` grava o
+booleano diretamente nesse campo, a configuracao persistente usa a chave
+`Show Fah`, e a interface contem a opcao `Display Fahrenheit`. O valor inicial
+e zero. Em conjunto, essas evidencias estabelecem a semantica pretendida pelo
+aplicativo oficial: byte 1 igual a zero para Celsius e igual a um para
+Fahrenheit. `isConnected` continua sendo apenas o estado local que controla se
+o envio pode acontecer.
+
+O significado do seletor nao determina, sozinho, qual valor numerico o firmware
+espera no campo de temperatura. No clique Fahrenheit, o QML compilado chama
+`setIsShowFah(true)` e carrega `data_cpu_temp_F`, calculado por
+`C * 9 / 5 + 32`. Em cada mudanca normal posterior da temperatura, o handler
+`onData_cpu_tempChanged` chama o setter com `data_cpu_temp` bruto em Celsius e
+mantem `isShowFah=true`; nao existe um handler equivalente para a propriedade
+F. Os casos controlados B/C isolaram o byte 1 alterando diretamente seu
+carregamento e nao exercitam nenhum desses dois caminhos. O valor esperado pelo
+firmware ainda depende de validacao fisica.
+
+Essa conclusao estatica ainda nao prova que o firmware do Aqua 120X respeite o
+seletor. Um teste real com byte 1 igual a um e temperatura logica 33 mostrou
+`33 C`, mas nao houve uma comparacao controlada entre zero e um mantendo todo o
+resto identico. Esse teste confirma a aceitacao do frame e o valor numerico da
+temperatura; nao confirma a unidade, a polaridade ou suporte do firmware. A
+validacao fisica A/B permanece pendente.
+
 Depois da montagem, a rotina aplica XOR `0x02` a cada byte do offset 2 ate o ultimo. Os offsets 0 e 1 ficam inalterados. Nao foi localizado checksum/CRC nessa rotina. O tamanho transmitido e o tamanho corrente do `QByteArray`, 23 bytes; nao ha evidencia de reports HID de 64 bytes neste caminho.
 
-O software parece usar um `Timer` QML chamado `timer_check_connected`, com `interval`, `running`, `repeat` e `onTriggered`. O intervalo numerico e a periodicidade real de envio ainda nao foram provados estaticamente.
+O software parece usar um `Timer` QML chamado `timer_check_connected`, com `interval`, `running`, `repeat` e `onTriggered`. Esse nome e o estado `isConnected` se referem a disponibilidade da porta e ao controle da rotina de envio, nao ao byte 1. O intervalo numerico e a periodicidade real de envio ainda nao foram provados estaticamente.
 
 ## Coleta dos sensores
 

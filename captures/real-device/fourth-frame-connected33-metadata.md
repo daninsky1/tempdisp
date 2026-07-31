@@ -1,4 +1,4 @@
-# Fourth real-device test: connected=1 and CPU=33
+# Fourth real-device test: byte 1 = 1 and CPU = 33
 
 ## Confirmed result
 
@@ -6,10 +6,13 @@ The Aqua 120X displayed exactly `33 C` after receiving a frame with logical
 offset 1 equal to one and logical CPU temperature equal to 33. It blanked again
 after a few seconds, probably before the ten-second open hold ended.
 
-This resolves two protocol questions on the physical 120X:
+This confirms two observations on the physical 120X:
 
-1. offset 1 must be one for the connected/display-active mode;
+1. a frame with offset 1 equal to one is accepted;
 2. offset 2 directly carries integer CPU temperature in Celsius before XOR.
+
+It does not determine the meaning of offset 1 because this test did not compare
+otherwise-identical frames with values zero and one.
 
 ## Transport evidence
 
@@ -36,13 +39,17 @@ logical:     74 01 21 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0
 transmitted: 74 01 23 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02
 ```
 
-## Consequence
+## Reassessment of offset 1
 
-The prior `isShowFah` interpretation came from a Qt property name in the generic
-Windows application, but it does not describe the observed 120X wire behavior.
-The C++ and Python codecs now call offset 1 `connected` and default it to true.
+The original conclusion called offset 1 `connected`. A later review of the
+official application disproved that naming: `isConnected` is a distinct field
+that only gates sending, while `isShowFah` is appended at offset 1. Controlled
+fake-serial captures also change only this byte between Celsius and Fahrenheit.
+The production codecs therefore identify it as the Fahrenheit selector
+(`0 = C`, `1 = F`). A sustained A/B observation of the physical 120X suffix is
+still needed to establish whether this firmware honors that selector.
 
-Because a single valid connected frame still expires after a few seconds while
+Because a single valid frame still expires after a few seconds while
 the port remains open, the next bounded test should send a small fixed number of
 identical frames at one-second intervals. This will confirm the refresh
 watchdog without introducing an unbounded daemon.

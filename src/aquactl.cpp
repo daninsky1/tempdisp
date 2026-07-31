@@ -29,7 +29,7 @@
 namespace {
 
 struct MetricOptions {
-    bool connected{true};
+    bool fahrenheit{};
     bool sensors{};
     std::optional<std::uint8_t> cpu_temperature;
     std::optional<std::uint16_t> cpu_fan;
@@ -68,12 +68,12 @@ MetricOptions parse_metric_options(int argc, char** argv, int first) {
     MetricOptions options;
     for (int index = first; index < argc; ++index) {
         const std::string_view argument(argv[index]);
-        if (argument == "--connected") {
-            options.connected = true;
+        if (argument == "--fahrenheit") {
+            options.fahrenheit = true;
             continue;
         }
-        if (argument == "--disconnected") {
-            options.connected = false;
+        if (argument == "--celsius") {
+            options.fahrenheit = false;
             continue;
         }
         if (argument == "--sensors") {
@@ -110,7 +110,7 @@ aqua::AquaMetrics build_metrics(const MetricOptions& options) {
     if (options.sensors) {
         metrics = aqua::metricsFromLinuxSensors(aqua::collectLinuxSensors());
     }
-    metrics.connected = options.connected;
+    metrics.fahrenheit = options.fahrenheit;
     override_if(options.cpu_temperature, metrics.cpu_temperature);
     override_if(options.cpu_fan, metrics.cpu_fan);
     override_if(options.cpu_usage, metrics.cpu_usage);
@@ -126,7 +126,7 @@ aqua::AquaMetrics build_metrics(const MetricOptions& options) {
 }
 
 void print_metrics(const aqua::AquaMetrics& metrics) {
-    std::cout << "connected=" << (metrics.connected ? "true" : "false") << '\n'
+    std::cout << "fahrenheit=" << (metrics.fahrenheit ? "true" : "false") << '\n'
               << "cpu_temperature=" << static_cast<unsigned int>(metrics.cpu_temperature) << '\n'
               << "cpu_fan=" << metrics.cpu_fan << '\n'
               << "cpu_usage=" << static_cast<unsigned int>(metrics.cpu_usage) << '\n'
@@ -176,10 +176,10 @@ void usage() {
         "  aquactl inspect-device\n"
         "  aquactl transmit-once --device /dev/ttyACM0 --confirm-real-device\n"
         "      [--initial-delay-seconds 6] [--post-write-hold-seconds 10]\n"
-        "      [--test-connected-33]\n"
+        "      [--test-fahrenheit-33]\n"
         "  aquactl transmit-sequence-test --device /dev/ttyACM0 --confirm-real-device\n"
         "  aquactl transmit [options]  # deliberately blocked\n\n"
-        "Metric options: --connected|--disconnected --cpu-temp N --cpu-fan N --cpu-usage N\n"
+        "Metric options: --celsius|--fahrenheit --cpu-temp N --cpu-fan N --cpu-usage N\n"
         "  --cpu-frequency N --gpu-usage N --gpu-frequency N --vram-used N\n"
         "  --vram-total N --gpu-fan N --gpu-temp N --ram-usage N\n";
 }
@@ -208,7 +208,7 @@ struct TransmitOnceOptions {
     bool confirmed_flag{};
     std::chrono::seconds initial_delay{};
     std::chrono::seconds post_write_hold{};
-    bool connected_33_test_vector{};
+    bool fahrenheit_33_test_vector{};
 };
 
 TransmitOnceOptions parse_transmit_once_options(int argc, char** argv) {
@@ -232,8 +232,8 @@ TransmitOnceOptions parse_transmit_once_options(int argc, char** argv) {
                     "the reviewed real-device hold must be exactly --post-write-hold-seconds 10");
             }
             options.post_write_hold = std::chrono::seconds(10);
-        } else if (argument == "--test-connected-33") {
-            options.connected_33_test_vector = true;
+        } else if (argument == "--test-fahrenheit-33") {
+            options.fahrenheit_33_test_vector = true;
         } else {
             throw std::invalid_argument("transmit-once rejects option: " + std::string(argument));
         }
@@ -315,8 +315,8 @@ int transmit_once(int argc, char** argv) {
     }
 
     aqua::AquaMetrics metrics;
-    if (options.connected_33_test_vector) {
-        metrics.connected = true;
+    if (options.fahrenheit_33_test_vector) {
+        metrics.fahrenheit = true;
         metrics.cpu_temperature = 33;
     } else {
         metrics = aqua::metricsFromLinuxSensors(aqua::collectLinuxSensors());
@@ -339,7 +339,8 @@ int transmit_once(int argc, char** argv) {
               << std::chrono::duration_cast<std::chrono::milliseconds>(options.post_write_hold).count()
               << '\n'
               << "test_vector="
-              << (options.connected_33_test_vector ? "connected-1-cpu-33" : "linux-sensors")
+              << (options.fahrenheit_33_test_vector ? "fahrenheit-1-cpu-33-celsius-input"
+                                                    : "linux-sensors")
               << '\n'
               << "capture_id=" << capture_id << "\ninput_values:\n";
     print_metrics(metrics);
@@ -456,12 +457,12 @@ int transmit_sequence_test(int argc, char** argv) {
               << "sysfs_identity=" << interface.sysfs_path << '\n'
               << "vid=0x1a86 pid=0x484a interface=" << interface.interface_number
               << " driver=" << interface.driver << '\n'
-              << "test=bounded-temperature-sequence connected=1\n"
+              << "test=bounded-temperature-sequence fahrenheit=0\n"
               << "initial_delay_ms=6000 interval_ms=1000 post_write_hold_ms=4000\n"
               << "planned_write_calls=5 automatic_retry=no\n";
     for (std::size_t index = 0; index < temperatures.size(); ++index) {
         aqua::AquaMetrics metrics;
-        metrics.connected = true;
+        metrics.fahrenheit = false;
         metrics.cpu_temperature = temperatures[index];
         frames[index] = aqua::encodeFrame(metrics);
         std::cout << "planned_frame_" << (index + 1U)
